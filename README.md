@@ -18,7 +18,7 @@ Generate it with [Copier](https://copier.readthedocs.io). Command-line entry
 point, docs, notebooks, and conda package are optional:
 
 ```shell
-pixi exec copier copy <absolute path or URL of this repository> my-project
+pixi exec copier copy https://github.com/hydrocomputing/reference-project-hydrocomputing.git my-project
 ```
 
 Copier uses the latest version tag. Add `--vcs-ref HEAD` to use the current

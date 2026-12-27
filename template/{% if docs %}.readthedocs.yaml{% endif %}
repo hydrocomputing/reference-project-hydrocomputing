@@ -2,6 +2,9 @@ version: 2
 
 build:
   os: ubuntu-24.04
+  # Required by Read the Docs, but the build uses Python from the Pixi environment.
+  tools:
+    python: "3.14"
   jobs:
     create_environment:
       - asdf plugin add pixi
