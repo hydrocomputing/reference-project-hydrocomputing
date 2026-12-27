@@ -25,6 +25,14 @@ def run(*args: str) -> None:
         raise ReleaseError(f"failed: {' '.join(args)}")
 
 
+def run_task(environment: str, task: str) -> None:
+    """Run a Pixi task.
+
+    A nested `pixi run` stays in the calling environment unless told otherwise.
+    """
+    run("pixi", "run", "--environment", environment, task)
+
+
 def git(*args: str) -> str:
     """Return the output of a Git command."""
     result = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
@@ -62,8 +70,8 @@ def check_release(tag: str) -> None:
     check_clean()
     check_untagged(tag)
     run("pixi", "lock", "--check")
-    run("pixi", "run", "lint")
-    run("pixi", "run", "test")
+    run_task("lint", "lint")
+    run_task("test", "test")
 
 
 def test_wheel(name: str, version: str) -> None:
@@ -82,16 +90,16 @@ def test_wheel(name: str, version: str) -> None:
 def release(name: str, version: str, tag: str, conda: bool) -> None:
     """Check, build, tag and upload a release."""
     check_release(tag)
-    run("pixi", "run", "build-wheel")
+    run_task("build", "build-wheel")
     test_wheel(name, version)
     if conda:
-        run("pixi", "run", "build-conda")
+        run_task("build", "build-conda")
     # Building must not have changed the source that gets tagged.
     check_clean()
     git("tag", "--annotate", tag, "--message", f"Release {version}")
-    run("pixi", "run", "upload-pypi")
+    run_task("build", "upload-pypi")
     if conda:
-        run("pixi", "run", "upload-conda")
+        run_task("build", "upload-conda")
     print(f"\nReleased {tag}. Publish the tag with: git push origin {tag}")
 
 

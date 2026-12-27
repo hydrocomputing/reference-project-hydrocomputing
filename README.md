@@ -18,7 +18,7 @@ Generate it with [Copier](https://copier.readthedocs.io). Command-line entry
 point, docs, notebooks, and conda package are optional:
 
 ```shell
-pixi exec copier copy <path or URL of this repository> my-project
+pixi exec copier copy <absolute path or URL of this repository> my-project
 ```
 
 Copier uses the latest version tag. Add `--vcs-ref HEAD` to use the current
@@ -78,7 +78,6 @@ directly. The exception is the version in `pyproject.toml`.
 2. Run `pixi run template-sync` to regenerate the root project.
 3. Run `pixi run template-check`, `pixi run template-test`, and
    `pixi run test`.
-4. Bump the version, run `pixi lock`, commit, and tag the commit on `main` as
-   `v<version>`.
+4. Bump the version, commit, and tag the commit on `main` as `v<version>`.
 
 This project is never published to PyPI or a public conda channel.

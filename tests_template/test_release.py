@@ -59,6 +59,30 @@ def test_upload_retry_needs_unchanged_source(release: ModuleType, tmp_path: Path
         release.check_tagged("v1.0.0")
 
 
+def test_release_tags_after_building_and_before_uploading(
+    release: ModuleType, monkeypatch: pytest.MonkeyPatch
+):
+    steps = []
+
+    def run(*args: str) -> None:
+        # Without an environment, nested tasks are looked up in the calling one.
+        assert args[:2] != ("pixi", "run") or args[2] == "--environment"
+        steps.append((args[-1], release.git("tag")))
+
+    monkeypatch.setattr(release, "run", run)
+    monkeypatch.setattr(release, "test_wheel", lambda name, version: None)
+    release.release("my-project", "1.0.0", "v1.0.0", conda=True)
+    assert steps == [
+        ("--check", ""),
+        ("lint", ""),
+        ("test", ""),
+        ("build-wheel", ""),
+        ("build-conda", ""),
+        ("upload-pypi", "v1.0.0"),
+        ("upload-conda", "v1.0.0"),
+    ]
+
+
 def test_failed_check_prevents_tag_and_upload(
     release: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
