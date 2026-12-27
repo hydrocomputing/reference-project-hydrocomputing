@@ -48,6 +48,17 @@ def test_options(tmp_path: Path, values: tuple[bool, ...]):
         compile(python_file.read_text(encoding="utf-8"), python_file, "exec")
 
 
+def test_license(tmp_path: Path):
+    config = generate(tmp_path / "default", author_name="Jane Doe")
+    text = (tmp_path / "default/LICENSE").read_text(encoding="utf-8")
+    assert config["project"]["license"] == "MIT"
+    assert "Copyright (c) Jane Doe" in text
+
+    config = generate(tmp_path / "none", license="none")
+    assert "license" not in config["project"]
+    assert not (tmp_path / "none/LICENSE").exists()
+
+
 def test_real_projects_upload_to_public_targets_by_default(tmp_path: Path):
     config = generate(tmp_path)
     tasks = config["tool"]["pixi"]["feature"]["build"]["tasks"]

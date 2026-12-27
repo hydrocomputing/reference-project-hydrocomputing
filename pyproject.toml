@@ -1,16 +1,18 @@
 [project]
-name = "sample-project"
+name = "sample-project-hydrocomputing"
 version = "0.2.0"
 description = "Reference project for released pure Python packages"
 readme = "README.md"
 authors = [
     { name = "Mike Müller", email = "mmueller@python-academy.de" }
 ]
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.13"
 dependencies = []
 
 [project.scripts]
-sample-project = "sample_project:main"
+sample-project-hydrocomputing = "sample_project_hydrocomputing:main"
 
 [build-system]
 requires = ["uv_build>=0.14.0,<0.15.0"]
@@ -26,7 +28,7 @@ preview = ["pixi-build"]
 python = "3.14.*"
 
 [tool.pixi.pypi-dependencies]
-sample-project = { path = ".", editable = true }
+sample-project-hydrocomputing = { path = ".", editable = true }
 
 [tool.pixi.tasks.setup]
 cmd = "git config core.hooksPath .githooks"
@@ -144,7 +146,7 @@ testpaths = ["tests"]
 
 [tool.coverage.run]
 branch = true
-source_pkgs = ["sample_project"]
+source_pkgs = ["sample_project_hydrocomputing"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "PTH", "ANN", "RUF"]

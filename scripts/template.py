@@ -16,8 +16,9 @@ from copier.errors import DirtyLocalWarning
 ROOT = Path(__file__).resolve().parents[1]
 
 ANSWERS = {
-    "project_name": "sample-project",
+    "project_name": "sample-project-hydrocomputing",
     "description": "Reference project for released pure Python packages",
+    "license": "MIT",
     "cli": True,
     "docs": True,
     "notebooks": True,

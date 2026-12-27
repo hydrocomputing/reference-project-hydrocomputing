@@ -43,6 +43,14 @@ author_email:
   help: Author email
   default: mmueller@python-academy.de
 
+license:
+  type: str
+  help: License
+  choices:
+    MIT: MIT
+    None (add your own): none
+  default: MIT
+
 cli:
   type: bool
   help: Add a command-line entry point?
@@ -81,5 +89,5 @@ conda_channel:
 # The reference project gets extra tasks for maintaining the template.
 is_reference:
   type: bool
-  default: "{{ project_name == 'sample-project' }}"
+  default: "{{ project_name == 'sample-project-hydrocomputing' }}"
   when: false

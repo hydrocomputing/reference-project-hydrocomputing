@@ -6,6 +6,10 @@ readme = "README.md"
 authors = [
     { name = "{{ author_name }}", email = "{{ author_email }}" }
 ]
+{%- if license == "MIT" %}
+license = "MIT"
+license-files = ["LICENSE"]
+{%- endif %}
 requires-python = ">=3.13"
 dependencies = []
 {%- if cli %}

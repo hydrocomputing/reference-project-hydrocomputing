@@ -54,6 +54,7 @@ is usable on its own:
 | Development on the version in `.python-version` | Same version for everyone |
 | Environments for macOS, Linux, and Windows | Ready for GitHub Actions |
 | Version only in `pyproject.toml` | Code reads it with `importlib.metadata.version` |
+| MIT license by default | Short, permissive, and widely understood |
 | TDD with pytest | Tests exist from the start |
 | Branch coverage without a threshold | Realistic numbers have to come first |
 | Ruff in a pre-commit hook | Without CI, nothing else enforces it |
