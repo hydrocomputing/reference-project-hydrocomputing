@@ -2,9 +2,9 @@
 
 from importlib.metadata import version
 
-__version__ = version("sample-project-hydrocomputing")
+__version__ = version("reference-project-hydrocomputing")
 
 
 def main() -> None:
     """Run the command-line entry point."""
-    print(f"Hello from sample-project-hydrocomputing! (version {__version__})")
+    print(f"Hello from reference-project-hydrocomputing! (version {__version__})")

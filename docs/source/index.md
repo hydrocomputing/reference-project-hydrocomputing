@@ -1,4 +1,4 @@
-# sample-project-hydrocomputing
+# reference-project-hydrocomputing
 
 Reference project for released pure Python packages
 

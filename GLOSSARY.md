@@ -1,4 +1,4 @@
-# Sample Project
+# Reference Project
 
 A reference for how Mike's released pure Python packages are set up. It is
 written for Mike and the coding agents working on his behalf.

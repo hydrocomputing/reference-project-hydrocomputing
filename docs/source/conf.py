@@ -2,9 +2,9 @@
 
 from importlib.metadata import version as get_version
 
-project = "sample-project-hydrocomputing"
+project = "reference-project-hydrocomputing"
 author = "Mike Müller"
-release = version = get_version("sample-project-hydrocomputing")
+release = version = get_version("reference-project-hydrocomputing")
 
 extensions = ["myst_nb"]
 

@@ -4053,5 +4053,5 @@ packages:
   size: 368181
   timestamp: 1795494307922
 - pypi: ./
-  name: sample-project-hydrocomputing
+  name: reference-project-hydrocomputing
   requires_python: '>=3.13'

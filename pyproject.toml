@@ -1,5 +1,5 @@
 [project]
-name = "sample-project-hydrocomputing"
+name = "reference-project-hydrocomputing"
 version = "0.2.0"
 description = "Reference project for released pure Python packages"
 readme = "README.md"
@@ -12,7 +12,7 @@ requires-python = ">=3.13"
 dependencies = []
 
 [project.scripts]
-sample-project-hydrocomputing = "sample_project_hydrocomputing:main"
+reference-project-hydrocomputing = "reference_project_hydrocomputing:main"
 
 [build-system]
 requires = ["uv_build>=0.14.0,<0.15.0"]
@@ -28,7 +28,7 @@ preview = ["pixi-build"]
 python = "3.14.*"
 
 [tool.pixi.pypi-dependencies]
-sample-project-hydrocomputing = { path = ".", editable = true }
+reference-project-hydrocomputing = { path = ".", editable = true }
 
 [tool.pixi.tasks.setup]
 cmd = "git config core.hooksPath .githooks"
@@ -146,7 +146,7 @@ testpaths = ["tests"]
 
 [tool.coverage.run]
 branch = true
-source_pkgs = ["sample_project_hydrocomputing"]
+source_pkgs = ["reference_project_hydrocomputing"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "PTH", "ANN", "RUF"]

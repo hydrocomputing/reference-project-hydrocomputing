@@ -1,4 +1,4 @@
-# Sample Python Project
+# Reference Python Project
 
 ## Purpose
 
