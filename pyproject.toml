@@ -1,6 +1,6 @@
 [project]
 name = "reference-project-hydrocomputing"
-version = "0.2.0"
+version = "0.2.1"
 description = "Reference project for released pure Python packages"
 readme = "README.md"
 authors = [
