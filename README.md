@@ -10,7 +10,9 @@ Fortran extensions, unreleased applications and models, and teaching material
 are out of scope.
 
 Terms are defined in [GLOSSARY.md](GLOSSARY.md), larger decisions are recorded
-in [docs/adr](docs/adr).
+in [docs/adr](docs/adr). The
+[documentation](https://reference-project-hydrocomputing.readthedocs.io) shows
+what the docs setup produces.
 
 ## Start a new project
 
