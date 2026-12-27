@@ -1,0 +1,189 @@
+[project]
+name = "{{ project_name }}"
+version = "{{ version }}"
+description = "{{ description }}"
+readme = "README.md"
+authors = [
+    { name = "{{ author_name }}", email = "{{ author_email }}" }
+]
+requires-python = ">=3.13"
+dependencies = []
+{%- if cli %}
+
+[project.scripts]
+{{ project_name }} = "{{ package_name }}:main"
+{%- endif %}
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[tool.pixi.workspace]
+channels = ["conda-forge"]
+platforms = ["osx-arm64", "linux-64", "win-64"]
+{%- if conda %}
+preview = ["pixi-build"]
+{%- endif %}
+
+# Keep in line with `.python-version`.
+[tool.pixi.dependencies]
+python = "3.14.*"
+
+[tool.pixi.pypi-dependencies]
+{{ project_name }} = { path = ".", editable = true }
+
+[tool.pixi.tasks.setup]
+cmd = "git config core.hooksPath .githooks"
+description = "Activate the pre-commit hook"
+{%- if conda %}
+
+# Build conda package with Pixi
+[tool.pixi.package.build]
+backend = { name = "pixi-build-python", version = "0.*" }
+
+# Without this, `project.dependencies` are missing from the conda package.
+[tool.pixi.package.build.config]
+ignore-pypi-mapping = false
+{%- endif %}
+
+# Tests
+[tool.pixi.feature.test.dependencies]
+pytest = ">=9.2,<10"
+pytest-cov = ">=7.1,<8"
+
+[tool.pixi.feature.test.tasks.test]
+cmd = "pytest --cov --cov-report=term-missing"
+description = "Run the tests with branch coverage"
+
+# Linting
+[tool.pixi.feature.lint.dependencies]
+ruff = ">=0.17.8,<0.18"
+
+[tool.pixi.feature.lint.tasks.lint]
+cmd = "ruff check && ruff format --check"
+description = "Check code and formatting with Ruff"
+
+[tool.pixi.feature.lint.tasks.format]
+cmd = "ruff check --fix --exit-zero && ruff format"
+description = "Fix and format the code with Ruff"
+
+[tool.pixi.feature.pylint.dependencies]
+pylint = ">=4.2,<5"
+
+[tool.pixi.feature.pylint.tasks.pylint]
+cmd = "pylint src"
+description = "Run the occasional checks that Ruff lacks"
+{%- if docs %}
+
+# Documentation
+[tool.pixi.feature.docs.dependencies]
+{%- if notebooks %}
+myst-nb = ">=1.4,<2"
+{%- else %}
+myst-parser = "*"
+{%- endif %}
+sphinx = "*"
+
+[tool.pixi.feature.docs.tasks.docs-build]
+cmd = "sphinx-build -W --keep-going -b html source _build/html"
+cwd = "docs"
+description = "Build documentation"
+{%- endif %}
+
+# Build and release
+[tool.pixi.feature.build.dependencies]
+uv = ">=0.14.0,<0.15"
+
+[tool.pixi.feature.build.tasks.build-wheel]
+cmd = "uv build --wheel --clear"
+description = "Build a Python wheel"
+{%- if conda %}
+
+[tool.pixi.feature.build.tasks.build-conda]
+cmd = "pixi publish --target-dir conda-dist --force"
+description = "Build a conda package"
+{%- endif %}
+
+[tool.pixi.feature.build.tasks.release-check]
+cmd = "python scripts/release.py check"
+description = "Check that a release may start"
+
+[tool.pixi.feature.build.tasks.release]
+cmd = "python scripts/release.py release"
+description = "Check, build, tag and upload a release"
+
+[tool.pixi.feature.build.tasks.tag-check]
+cmd = "python scripts/release.py tag-check"
+description = "Check that the working tree is the tagged source"
+
+[tool.pixi.feature.build.tasks.upload-pypi]
+{%- if pypi_target == "pypi" %}
+cmd = "uv publish --check-url https://pypi.org/simple/"
+description = "Upload the tagged version to PyPI"
+{%- else %}
+cmd = "uv publish --publish-url https://test.pypi.org/legacy/ --check-url https://test.pypi.org/simple/"
+description = "Upload the tagged version to TestPyPI"
+{%- endif %}
+depends-on = ["tag-check", "build-wheel"]
+{%- if conda %}
+
+[tool.pixi.feature.build.tasks.upload-conda]
+{%- if conda_channel == "conda-dist" %}
+cmd = "pixi publish --target-dir conda-dist --force"
+description = "Build the tagged version into conda-dist"
+{%- else %}
+cmd = "pixi publish --target-channel {{ conda_channel }}"
+description = "Upload the tagged version to the conda channel"
+{%- endif %}
+depends-on = ["tag-check"]
+{%- endif %}
+{%- if is_reference %}
+
+# Template maintenance, only in the reference project
+[tool.pixi.feature.template.dependencies]
+copier = ">=9.19,<10"
+pytest = ">=9.2,<10"
+python = "3.14.*"
+
+[tool.pixi.feature.template.tasks.template-check]
+cmd = "python scripts/template.py check"
+description = "Check that the root project matches the template"
+
+[tool.pixi.feature.template.tasks.template-sync]
+cmd = "python scripts/template.py sync"
+description = "Regenerate the root project from the template"
+
+[tool.pixi.feature.template.tasks.template-test]
+cmd = "pytest tests_template"
+description = "Test the template and the release script"
+{%- endif %}
+
+[tool.pixi.environments]
+default = { solve-group = "default" }
+test = { features = ["test"], solve-group = "default" }
+lint = { features = ["lint"], no-default-feature = true }
+pylint = { features = ["pylint"], solve-group = "default" }
+{%- if docs %}
+docs = { features = ["docs"], solve-group = "default" }
+{%- endif %}
+build = { features = ["build"], solve-group = "default" }
+{%- if is_reference %}
+template = { features = ["template"], no-default-feature = true }
+{%- endif %}
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source_pkgs = ["{{ package_name }}"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "PTH", "ANN", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests*/**" = ["ANN"]
+
+[tool.pylint."messages control"]
+disable = ["all"]
+enable = ["duplicate-code", "cyclic-import", "no-member", "arguments-differ"]

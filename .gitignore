@@ -4,6 +4,15 @@
 
 # Python
 __pycache__
-src/sample_project.egg-info
-conda-dist/
+*.egg-info
+.coverage
 dist
+conda-dist/
+
+# Documentation
+docs/_build/
+docs/source/jupyter_execute/
+.ipynb_checkpoints
+
+# pixi.lock is the only lock file
+uv.lock

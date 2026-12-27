@@ -2,100 +2,83 @@
 
 ## Purpose
 
-This project serves several purposes:
+This is the reference for how my released pure Python packages are set up. It is
+written for me and the coding agents working for me. `main` contains only
+adopted conventions; experiments live on their own branches or worktrees.
 
-1. It can be used as a template for a new project.
-2. It can provide guidelines for updating old projects that where created
-   before many of tools and common practices mentioned in this project did not
-   exist yet.
-3. I can be used as test ground to play with new tools. workflows, and
-   concepts.
+Fortran extensions, unreleased applications and models, and teaching material
+are out of scope.
 
-## Principles
+Terms are defined in [GLOSSARY.md](GLOSSARY.md), larger decisions are recorded
+in [docs/adr](docs/adr).
 
-This project is work in progress. It will change over time to account for new
-developments. Since there are different kind of projects in terms of scope and
-purpose, rarely all topics listed here apply.
+## Start a new project
 
-## Tools
+Generate it with [Copier](https://copier.readthedocs.io). Command-line entry
+point, docs, notebooks, and conda package are optional:
 
-### Pixi and uv
-
-This projects uses Pixi as much as possible. Pixi provides many features for
-installing und managing packages, building cond packages, running tasks etc.
-In addition, uv will be used for task Pixi does not support. This includes
-building wheel and unlading them to PyPi.
-
-### Tests with Pytest
-
-Pytest is the quasi-standard for testing. We will use it. New projects will
-use TDD. Old projects might have no or minimal test. Updating these old
-projects will typically add test and will eventually make the use TDD too.
-
-So far, no old project use coverage yet. But it should be a mid-to-long-term
-goal to use coverage, and maybe more similar tools, for tests.
-
-### Documentation with Sphinx
-
-Documentation will be created with Sphinx. Old projects still use
-ReStructuredText. New project should start with markdown and Myst. For several
-projects substantial parts of the documentation is in Jupyter Notebooks.
-The documentation of some projects is hosted on ReadtheDocs (RTD). Some are on
-hosted with a provider as static cites. Eventually, hosting ob RTD should be
-the final stage.
-
-### Git
-
-Version control is done with Git. Worktrees are an important tool.
-
-### Linting
-
-The main tool for linting is Ruff. Pylint will also be used because Ruff
-
-## Workflows
-
-### New projects
-
-New projects will preferably created with `uv init <project_name>`, followed
-by `pixi init --format pyproject <project_name>`. Alternatively,
-`pixi init --format pixi <project_name>` that creates a `pixi.toml` maybe
-applicable.
-
-Conda packages for pure Python projects are build with `pixi-build-python`.
-PyPi packages are build with `uv build --wheel`.
-
-I also build Python extensions in Fortran. This process needs to be updated to
-run in CI on GitHub to support all major operating systems. This currently out
-of scope here.
-
-### CI
-
-So far projects don't use CI yet. We will use GitHub Actions later.
-
-### Pixi tasks
-
-Tasks with Pixi are the preferred way to automate workflows. Tasks essentially
-replace Makefiles.
-
-### Pixi environments
-
-Building docs and tests are run in their own Pixi environments.
-
-### Versioning
-
-The single truth is the version in `pyproject.toml`:
-
-```toml
-[project]
-version = "0.1.0"
+```shell
+pixi exec copier copy <path or URL of this repository> my-project
 ```
 
-The library, Sphinx, and other tools that can execute Python code will use
-`importlib.metadata.version`:
+Copier uses the latest version tag. Add `--vcs-ref HEAD` to use the current
+state instead. Then follow the steps that Copier prints.
 
-```python
-from importlib.metadata import version
+To move a project to newer conventions, run this in its clean working tree and
+review the diff:
+
+```shell
+pixi exec copier update
 ```
 
-A solutions needs to be found if future tools need a version at different
-place.
+## Migrate a legacy project
+
+Copy single pieces from the project at the root of this repository. Each stage
+is usable on its own:
+
+1. **Packaging**: Pixi, `pyproject.toml`, and a single version source.
+2. **Linting**: Ruff and the pre-commit hook. Commit the reformatting
+   separately.
+3. **Tests**: for whatever code is being changed.
+4. **Releases**: the release tasks and `scripts/release.py`.
+5. **Docs**: Read the Docs first, then reStructuredText to MyST file by file.
+
+## Conventions
+
+| Convention | Reason |
+| --- | --- |
+| Pixi for environments and tasks | One tool replaces environment managers and Makefiles |
+| uv to build and upload wheels | Pixi does not support this |
+| `pixi.lock` as the only lock file | uv only builds, so `uv.lock` would be a second truth |
+| Python `>=3.13`, raised yearly | Supports each version for about three years |
+| Development on the version in `.python-version` | Same version for everyone |
+| Environments for macOS, Linux, and Windows | Ready for GitHub Actions |
+| Version only in `pyproject.toml` | Code reads it with `importlib.metadata.version` |
+| TDD with pytest | Tests exist from the start |
+| Branch coverage without a threshold | Realistic numbers have to come first |
+| Ruff in a pre-commit hook | Without CI, nothing else enforces it |
+| Pylint by hand | Finds what Ruff cannot, such as duplicate code |
+| Sphinx with MyST-NB on Read the Docs | Markdown and notebooks with one parser |
+| Releases run locally | There is no CI yet; GitHub Actions can call the same tasks |
+| Releases start only after all checks pass | Uploads cannot be undone |
+| Tags never move | A version always means the same source |
+
+`pixi task list` shows all tasks.
+
+An experiment becomes a convention once it has worked in at least one real
+released package. Add it to `template/` and to this table, with its reason. The
+conventions of version 0.2.0 are the starting set and exempt from this rule.
+
+## Change the conventions
+
+The project at the root is generated from `template/`, so never edit its files
+directly. The exception is the version in `pyproject.toml`.
+
+1. Edit `template/` or `copier.yml`.
+2. Run `pixi run template-sync` to regenerate the root project.
+3. Run `pixi run template-check`, `pixi run template-test`, and
+   `pixi run test`.
+4. Bump the version, run `pixi lock`, commit, and tag the commit on `main` as
+   `v<version>`.
+
+This project is never published to PyPI or a public conda channel.
