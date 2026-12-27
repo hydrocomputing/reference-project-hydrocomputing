@@ -1,0 +1,79 @@
+[project]
+name = "sample-project"
+version = "0.1.2"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Mike Müller", email = "mmueller@python-academy.de" }
+]
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+sample-project = "sample_project:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pixi.workspace]
+channels = ['conda-forge']
+platforms = ['osx-arm64']
+preview = ["pixi-build"]
+
+
+[tool.pixi.dependencies]
+uv-build = "*"
+
+[tool.pixi.pypi-dependencies]
+sample-project = { path = ".", editable = true }
+
+# Build conda package with Pixi
+[tool.pixi.package.build]
+backend = { name = "pixi-build-python", version = "0.*" }
+
+[tool.pixi.package.host-dependencies]
+uv-build = ">=0.13.7,<0.14.0"
+
+[tool.pixi.feature.build.tasks.build-wheel]
+cmd = "uv build --wheel"
+description = "Build a Python wheel for PyPi upload"
+
+[tool.pixi.feature.build.tasks.build-wheel-and-upload]
+cmd = "uv publish --wheel"
+description = "Build a Python wheel for PyPi upload"
+
+[tool.pixi.feature.build.tasks.build-conda]
+cmd = "pixi publish --target-dir conda-dist"
+description = "Build a conda"
+
+[tool.pixi.feature.build.tasks.build-and-upload-conda]
+cmd = "pixi publish --target-channel https://anaconda.org/hydrocomputing"
+description = "Build a conda and upload to anaconda.org"
+
+[tool.pixi.feature.docs.tasks.docs-build]
+cmd = "sphinx-build -b html source _build/html"
+cwd = "docs"
+description = "Build documentation"
+
+[tool.pixi.environments]
+default = { solve-group = "default" }
+test = { features = ["test"], solve-group = "default" }
+docs = { features = ["docs"], solve-group = "default" }
+
+[tool.pixi.environments.build]
+features = ["build"]
+solve-group = "default"
+
+[tool.pixi.environments.build.dependencies]
+uv = ">=0.14.0,<0.15"
+
+[tool.pixi.feature.build.dependencies]
+uv = "*"
+
+[tool.pixi.feature.test.dependencies]
+pytest = "*"
+
+[tool.pixi.feature.docs.dependencies]
+myst-parser = ">=3.0,<4"
+sphinx = ">=7.0,<8"
