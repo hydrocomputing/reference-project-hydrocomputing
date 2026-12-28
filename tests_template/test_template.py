@@ -1,10 +1,12 @@
 import itertools
+import re
 import tomllib
 import warnings
 from pathlib import Path
 
 import copier
 import pytest
+import yaml
 from copier.errors import DirtyLocalWarning
 
 ROOT = Path(__file__).parents[1]
@@ -42,10 +44,59 @@ def test_options(tmp_path: Path, values: tuple[bool, ...]):
     assert {"test", "lint", "pylint", "build"} <= set(pixi["environments"])
     assert "template" not in pixi["environments"]
 
+    workflow = read_workflow(tmp_path)
+    assert set(workflow["jobs"]) == {"lint", "test", "package"}
+    commands = [s.get("run", "") for s in workflow["jobs"]["package"]["steps"]]
+    assert any("package-test" in c for c in commands)
+    assert any("docs-build" in c for c in commands) == options["docs"]
+    check_pixi_commands(workflow, pixi)
+
     names = [p.name for p in tmp_path.rglob("*")]
     assert not [n for n in names if "{" in n or n.endswith(".jinja") or not n]
     for python_file in tmp_path.rglob("*.py"):
         compile(python_file.read_text(encoding="utf-8"), python_file, "exec")
+
+
+def read_workflow(project: Path) -> dict:
+    path = project / ".github/workflows/ci.yml"
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def check_pixi_commands(workflow: dict, pixi: dict) -> None:
+    """Check that the workflow uses only environments and tasks that exist."""
+    for job in workflow["jobs"].values():
+        matrix = job.get("strategy", {}).get("matrix", {})
+        for step in job["steps"]:
+            for name, task in re.findall(
+                r"pixi run --locked -e (\$\{\{.+?\}\}|\S+) (\S+)", step.get("run", "")
+            ):
+                names = matrix["environment"] if "matrix" in name else [name]
+                for environment in names:
+                    features = pixi["environments"][environment]["features"]
+                    tasks = [pixi["feature"][f].get("tasks", {}) for f in features]
+                    assert any(task in t for t in tasks), (environment, task)
+
+
+def test_workflow_of_reference_project():
+    workflow = read_workflow(ROOT)
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert set(workflow["jobs"]) == {"lint", "test", "package", "template"}
+    check_pixi_commands(workflow, config["tool"]["pixi"])
+    assert workflow["permissions"] == {"contents": "read"}
+    assert all("permissions" not in job for job in workflow["jobs"].values())
+    text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert "secrets" not in text
+    assert "upload" not in text
+
+
+def test_oldest_supported_python_is_tested(tmp_path: Path):
+    config = generate(tmp_path)
+    oldest = config["project"]["requires-python"].removeprefix(">=")
+    pixi = config["tool"]["pixi"]
+    feature = pixi["feature"][f"py{oldest.replace('.', '')}"]
+    assert feature["dependencies"]["python"] == f"{oldest}.*"
+    # Without this, `pixi run test` would not know which environment to use.
+    assert pixi["feature"]["test"]["tasks"]["test"]["default-environment"] == "test"
 
 
 def test_license(tmp_path: Path):

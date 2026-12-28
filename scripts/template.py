@@ -36,6 +36,7 @@ REPOSITORY_ONLY = (
     "README.md",
     "copier.yml",
     "docs/adr/",
+    "docs/superpowers/",
     "pixi.lock",
     "scripts/template.py",
     "template/",

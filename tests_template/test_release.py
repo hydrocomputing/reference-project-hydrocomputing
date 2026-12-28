@@ -103,6 +103,20 @@ def test_release_tags_after_testing_and_before_uploading(
     ]
 
 
+def test_package_test_never_tags_or_uploads(
+    release: ModuleType, monkeypatch: pytest.MonkeyPatch
+):
+    steps = []
+    monkeypatch.setattr(sys, "argv", ["release.py", "package-test"])
+    monkeypatch.setattr(release, "read_config", lambda: CONFIG)
+    monkeypatch.setattr(release, "run", lambda *args: steps.append(args[-1]))
+    monkeypatch.setattr(release, "test_wheel", lambda *args: steps.append("wheel"))
+    monkeypatch.setattr(release, "test_conda", lambda *args: steps.append("conda"))
+    release.main()
+    assert steps == ["build-wheel", "wheel", "conda"]
+    assert release.git("tag") == ""
+
+
 def test_optional_parts_are_skipped(
     release: ModuleType, monkeypatch: pytest.MonkeyPatch
 ):
