@@ -1,11 +1,25 @@
 import importlib.util
+import itertools
 import subprocess
+import sys
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
 import pytest
 
 SCRIPT = Path(__file__).parents[1] / "template/scripts/release.py"
+
+CONFIG = {
+    "project": {"name": "my-project", "version": "1.0.0"},
+    "tool": {
+        "pixi": {
+            "workspace": {"channels": ["conda-forge", {"channel": "other"}]},
+            "package": {},
+            "environments": {"docs": {}},
+        }
+    },
+}
 
 
 @pytest.fixture
@@ -59,7 +73,7 @@ def test_upload_retry_needs_unchanged_source(release: ModuleType, tmp_path: Path
         release.check_tagged("v1.0.0")
 
 
-def test_release_tags_after_building_and_before_uploading(
+def test_release_tags_after_testing_and_before_uploading(
     release: ModuleType, monkeypatch: pytest.MonkeyPatch
 ):
     steps = []
@@ -69,18 +83,70 @@ def test_release_tags_after_building_and_before_uploading(
         assert args[:2] != ("pixi", "run") or args[2] == "--environment"
         steps.append((args[-1], release.git("tag")))
 
+    def record(name: str) -> Callable:
+        return lambda *args: steps.append((name, release.git("tag")))
+
     monkeypatch.setattr(release, "run", run)
-    monkeypatch.setattr(release, "test_wheel", lambda name, version: None)
-    release.release("my-project", "1.0.0", "v1.0.0", conda=True)
+    monkeypatch.setattr(release, "test_wheel", record("test_wheel"))
+    monkeypatch.setattr(release, "test_conda", record("test_conda"))
+    release.release(CONFIG)
     assert steps == [
         ("--check", ""),
         ("lint", ""),
         ("test", ""),
+        ("docs-build", ""),
         ("build-wheel", ""),
-        ("build-conda", ""),
+        ("test_wheel", ""),
+        ("test_conda", ""),
         ("upload-pypi", "v1.0.0"),
         ("upload-conda", "v1.0.0"),
     ]
+
+
+def test_optional_parts_are_skipped(
+    release: ModuleType, monkeypatch: pytest.MonkeyPatch
+):
+    steps = []
+    config = CONFIG | {"tool": {"pixi": {"environments": {}}}}
+    monkeypatch.setattr(release, "run", lambda *args: steps.append(args[-1]))
+    monkeypatch.setattr(release, "test_wheel", lambda *args: None)
+    release.release(config)
+    assert steps == ["--check", "lint", "test", "build-wheel", "upload-pypi"]
+
+
+def test_conda_package_is_installed_from_its_own_channel(
+    release: ModuleType, monkeypatch: pytest.MonkeyPatch
+):
+    commands = []
+    monkeypatch.setattr(release, "run", lambda *args: commands.append(args))
+    release.test_conda("my-project", "1.0.0", ["conda-forge", {"channel": "other"}])
+    publish, install = commands
+    assert publish[:3] == ("pixi", "publish", "--target-channel")
+    assert publish[3].startswith("file://")
+    channels = [b for a, b in itertools.pairwise(install) if a == "--channel"]
+    assert channels == [publish[3], "conda-forge", "other"]
+    assert "my-project==1.0.0" in install
+
+
+@pytest.mark.parametrize(
+    ("module", "content", "works"),
+    [
+        ("core.py", "", True),
+        ("core.py", "import missing_module", False),
+        ("sub/__init__.py", "import missing_module", False),
+        ("__main__.py", "raise SystemExit(1)", True),
+    ],
+)
+def test_import_code_imports_all_modules(
+    release: ModuleType, tmp_path: Path, module: str, content: str, works: bool
+):
+    package = tmp_path / "my_project"
+    (package / module).parent.mkdir(parents=True)
+    (package / "__init__.py").write_text("__version__ = '1.0.0'", encoding="utf-8")
+    (package / module).write_text(content, encoding="utf-8")
+    command = [sys.executable, "-c", release.import_code("my-project", "1.0.0")]
+    result = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True)
+    assert (result.returncode == 0) == works, result.stderr
 
 
 def test_failed_check_prevents_tag_and_upload(
@@ -95,6 +161,6 @@ def test_failed_check_prevents_tag_and_upload(
 
     monkeypatch.setattr(release, "run", run)
     with pytest.raises(release.ReleaseError):
-        release.release("my-project", "1.0.0", "v1.0.0", conda=True)
+        release.release(CONFIG)
     assert not [c for c in commands if c[-1].startswith("upload")]
     assert release.git("tag") == ""

@@ -63,7 +63,7 @@ is usable on its own:
 | Pylint by hand | Finds what Ruff cannot, such as duplicate code |
 | Sphinx with MyST-NB on Read the Docs | Markdown and notebooks with one parser |
 | Releases run locally | There is no CI yet; GitHub Actions can call the same tasks |
-| Releases start only after all checks pass | Uploads cannot be undone |
+| Releases start only after all checks pass | Uploads cannot be undone, so docs, wheel, and conda package are tested too |
 | Tags never move | A version always means the same source |
 
 `pixi task list` shows all tasks.
