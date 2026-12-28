@@ -43,9 +43,10 @@ is usable on its own:
    separately.
 3. **Tests**: for whatever code is being changed.
 4. **Releases**: the release tasks and `scripts/release.py`.
-5. **CI**: `.github/workflows/ci.yml`, without its `template` job, and
-   `.gitattributes`.
-6. **Docs**: Read the Docs first, then reStructuredText to MyST file by file.
+5. **Docs**: Read the Docs first, then reStructuredText to MyST file by file.
+6. **CI**: `.gitattributes`, the environment `test-py313`, and
+   `.github/workflows/ci.yml` without its `template` job. A project without docs
+   also leaves out the docs environment and `docs-build` there.
 
 ## Conventions
 
