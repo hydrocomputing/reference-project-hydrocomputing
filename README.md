@@ -44,6 +44,9 @@ is usable on its own:
 3. **Tests**: for whatever code is being changed.
 4. **Releases**: the release tasks and `scripts/release.py`.
 5. **Docs**: Read the Docs first, then reStructuredText to MyST file by file.
+6. **CI**: `.gitattributes`, the environments `test-py313` and `test-py315`, and
+   both files in `.github/workflows` without their `template` parts. A project
+   without docs also leaves out the docs environment and `docs-build` there.
 
 ## Conventions
 
@@ -54,15 +57,19 @@ is usable on its own:
 | `pixi.lock` as the only lock file | uv only builds, so `uv.lock` would be a second truth |
 | Python `>=3.13`, raised yearly | Supports each version for about three years |
 | Development on the version in `.python-version` | Same version for everyone |
-| Environments for macOS, Linux, and Windows | Ready for GitHub Actions |
+| Environments for macOS, Linux, and Windows | Users have all three |
+| GitHub Actions on Linux and Windows, with all supported Python versions | One Mac cannot show what breaks elsewhere |
+| A separate workflow for macOS that may stay without a result | GitHub does not always have a machine, and the tasks also run on my Mac |
+| CI only calls Pixi tasks | The same commands run locally |
+| LF line endings everywhere | Windows checkouts would otherwise differ |
 | Version only in `pyproject.toml` | Code reads it with `importlib.metadata.version` |
 | MIT license by default | Short, permissive, and widely understood |
 | TDD with pytest | Tests exist from the start |
 | Branch coverage without a threshold | Realistic numbers have to come first |
-| Ruff in a pre-commit hook | Without CI, nothing else enforces it |
+| Ruff in a pre-commit hook | Finds problems before CI does |
 | Pylint by hand | Finds what Ruff cannot, such as duplicate code |
 | Sphinx with MyST-NB on Read the Docs | Markdown and notebooks with one parser |
-| Releases run locally | There is no CI yet; GitHub Actions can call the same tasks |
+| Releases run locally | CI needs no tokens and cannot publish anything |
 | Releases start only after all checks pass | Uploads cannot be undone, so docs, wheel, and conda package are tested too |
 | Tags never move | A version always means the same source |
 

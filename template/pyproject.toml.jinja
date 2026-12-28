@@ -58,6 +58,20 @@ pytest-cov = ">=7.1,<8"
 [tool.pixi.feature.test.tasks.test]
 cmd = "pytest --cov --cov-report=term-missing"
 description = "Run the tests with branch coverage"
+default-environment = "test"
+
+# Other supported Python versions, keep in line with `requires-python`
+[tool.pixi.feature.py313.dependencies]
+python = "3.13.*"
+
+[tool.pixi.feature.py313.pypi-dependencies]
+{{ project_name }} = { path = ".", editable = true }
+
+[tool.pixi.feature.py315.dependencies]
+python = "3.15.*"
+
+[tool.pixi.feature.py315.pypi-dependencies]
+{{ project_name }} = { path = ".", editable = true }
 
 # Linting
 [tool.pixi.feature.lint.dependencies]
@@ -107,6 +121,10 @@ description = "Build a Python wheel"
 cmd = "pixi publish --target-dir conda-dist --force"
 description = "Build a conda package"
 {%- endif %}
+
+[tool.pixi.feature.build.tasks.package-test]
+cmd = "python scripts/release.py package-test"
+description = "Build the packages, install them and import all modules"
 
 [tool.pixi.feature.build.tasks.release-check]
 cmd = "python scripts/release.py check"
@@ -165,6 +183,8 @@ description = "Test the template and the release script"
 [tool.pixi.environments]
 default = { solve-group = "default" }
 test = { features = ["test"], solve-group = "default" }
+test-py313 = { features = ["test", "py313"], no-default-feature = true }
+test-py315 = { features = ["test", "py315"], no-default-feature = true }
 lint = { features = ["lint"], no-default-feature = true }
 pylint = { features = ["pylint"], solve-group = "default" }
 {%- if docs %}
