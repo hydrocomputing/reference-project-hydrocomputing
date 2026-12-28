@@ -1,5 +1,6 @@
 import itertools
 import re
+import runpy
 import tomllib
 import warnings
 from pathlib import Path
@@ -124,6 +125,13 @@ def test_all_supported_pythons_are_tested(tmp_path: Path):
     assert config["project"]["requires-python"] == ">=3.13"
     # Without this, `pixi run test` would not know which environment to use.
     assert pixi["feature"]["test"]["tasks"]["test"]["default-environment"] == "test"
+
+
+def test_docs_show_the_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    generate(tmp_path)
+    monkeypatch.setattr("importlib.metadata.version", lambda name: "1.2.3")
+    config = runpy.run_path(str(tmp_path / "docs/source/conf.py"))
+    assert config["html_theme_options"]["description"] == "Version 1.2.3"
 
 
 def test_license(tmp_path: Path):

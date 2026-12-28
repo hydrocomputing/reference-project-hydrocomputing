@@ -26,6 +26,10 @@ pixi exec copier copy https://github.com/hydrocomputing/reference-project-hydroc
 Copier uses the latest version tag. Add `--vcs-ref HEAD` to use the current
 state instead. Then follow the steps that Copier prints.
 
+For a project with docs, add this automation rule once in its settings on Read the
+Docs: version type "Tag", pattern "SemVer versions", action "Activate version". It
+applies only to new tags, so activate existing ones by hand.
+
 To move a project to newer conventions, run this in its clean working tree and
 review the diff:
 
@@ -69,6 +73,7 @@ is usable on its own:
 | Ruff in a pre-commit hook | Finds problems before CI does |
 | Pylint by hand | Finds what Ruff cannot, such as duplicate code |
 | Sphinx with MyST-NB on Read the Docs | Markdown and notebooks with one parser |
+| Docs show their version and stay online for each release at `/en/v<version>/` | Users of an older version need its docs |
 | Releases run locally | CI needs no tokens and cannot publish anything |
 | Releases start only after all checks pass | Uploads cannot be undone, so docs, wheel, and conda package are tested too |
 | Tags never move | A version always means the same source |

@@ -6,6 +6,9 @@ project = "{{ project_name }}"
 author = "{{ author_name }}"
 release = version = get_version("{{ project_name }}")
 
+# Shown below the project name on every page
+html_theme_options = {"description": f"Version {release}"}
+
 extensions = ["{{ 'myst_nb' if notebooks else 'myst_parser' }}"]
 {%- if notebooks %}
 
