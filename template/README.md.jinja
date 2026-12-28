@@ -15,6 +15,9 @@ to activate the pre-commit hook.
 | `pixi run pylint` | Occasional checks that Ruff lacks |
 {%- if docs %}
 | `pixi run docs-build` | Build the documentation |
+{%- if notebooks %}
+| `pixi run lab` | Edit the notebooks of the documentation |
+{%- endif %}
 {%- endif %}
 | `pixi run package-test` | Build, install and import the packages |
 | `pixi run release-check` | Check that a release may start |

@@ -1,9 +1,31 @@
 # {{ project_name }}
 
 {{ description }}
+
+::::{grid} 2
+:gutter: 3
 {%- if notebooks %}
 
-```{toctree}
-example
-```
+:::{grid-item-card} Example
+:link: example
+:link-type: doc
+
+A notebook that is executed when the documentation is built
+:::
 {%- endif %}
+
+:::{grid-item-card} API
+:link: api
+:link-type: doc
+
+All public functions
+:::
+::::
+
+```{toctree}
+:hidden:
+{% if notebooks %}
+example
+{%- endif %}
+api
+```
