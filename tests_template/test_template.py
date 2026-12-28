@@ -127,11 +127,24 @@ def test_all_supported_pythons_are_tested(tmp_path: Path):
     assert pixi["feature"]["test"]["tasks"]["test"]["default-environment"] == "test"
 
 
-def test_docs_show_the_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    generate(tmp_path)
+@pytest.mark.parametrize("notebooks", [True, False])
+def test_docs_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, notebooks: bool):
+    pixi = generate(tmp_path, notebooks=notebooks)["tool"]["pixi"]
     monkeypatch.setattr("importlib.metadata.version", lambda name: "1.2.3")
-    config = runpy.run_path(str(tmp_path / "docs/source/conf.py"))
-    assert config["html_theme_options"]["description"] == "Version 1.2.3"
+    source = tmp_path / "docs/source"
+    config = runpy.run_path(str(source / "conf.py"))
+    assert config["html_title"] == "my-project 1.2.3"
+    assert all((source / name).exists() for name in config["bibtex_bibfiles"])
+
+    css_files = [source / "_static" / name for name in config.get("html_css_files", [])]
+    assert [path.exists() for path in css_files] == [True] * notebooks
+
+    packages = set(pixi["feature"]["docs"]["dependencies"])
+    extensions = {e for e in config["extensions"] if not e.startswith("sphinx.ext.")}
+    used = {re.sub("[._]", "-", name) for name in extensions | {config["html_theme"]}}
+    assert packages == used | {"sphinx"}
+    assert ("myst-nb" in packages) == notebooks
+    assert ("lab" in pixi["environments"]) == notebooks
 
 
 def test_license(tmp_path: Path):

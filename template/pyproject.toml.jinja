@@ -95,17 +95,31 @@ description = "Run the occasional checks that Ruff lacks"
 
 # Documentation
 [tool.pixi.feature.docs.dependencies]
+furo = "*"
 {%- if notebooks %}
 myst-nb = ">=1.4,<2"
 {%- else %}
 myst-parser = "*"
 {%- endif %}
 sphinx = "*"
+sphinx-autodoc-typehints = ">=3.17,<4"
+sphinx-copybutton = "*"
+sphinx-design = "*"
+sphinxcontrib-bibtex = "*"
 
 [tool.pixi.feature.docs.tasks.docs-build]
 cmd = "sphinx-build -W --keep-going -b html source _build/html"
 cwd = "docs"
 description = "Build documentation"
+{%- if notebooks %}
+
+[tool.pixi.feature.lab.dependencies]
+jupyterlab = ">=4.7,<5"
+
+[tool.pixi.feature.lab.tasks.lab]
+cmd = "jupyter lab docs/source"
+description = "Edit the notebooks of the documentation"
+{%- endif %}
 {%- endif %}
 
 # Build and release
@@ -189,6 +203,9 @@ lint = { features = ["lint"], no-default-feature = true }
 pylint = { features = ["pylint"], solve-group = "default" }
 {%- if docs %}
 docs = { features = ["docs"], solve-group = "default" }
+{%- if notebooks %}
+lab = { features = ["lab"], solve-group = "default" }
+{%- endif %}
 {%- endif %}
 build = { features = ["build"], solve-group = "default" }
 {%- if is_reference %}
