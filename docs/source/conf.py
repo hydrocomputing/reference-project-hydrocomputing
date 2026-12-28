@@ -3,7 +3,7 @@
 from importlib.metadata import version as get_version
 
 project = "reference-project-hydrocomputing"
-author = "Mike Müller"
+author = copyright = "Mike Müller"
 release = version = get_version("reference-project-hydrocomputing")
 
 extensions = [
@@ -23,6 +23,8 @@ copybutton_exclude = ".linenos, .gp, .go"
 html_theme = "furo"
 # Shown on every page
 html_title = f"{project} {release}"
+html_static_path = ["_static"]
+html_css_files = ["notebooks.css"]
 
 nb_execution_mode = "auto"
 nb_execution_raise_on_error = True

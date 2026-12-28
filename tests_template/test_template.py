@@ -136,6 +136,9 @@ def test_docs_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, notebooks:
     assert config["html_title"] == "my-project 1.2.3"
     assert all((source / name).exists() for name in config["bibtex_bibfiles"])
 
+    css_files = [source / "_static" / name for name in config.get("html_css_files", [])]
+    assert [path.exists() for path in css_files] == [True] * notebooks
+
     packages = set(pixi["feature"]["docs"]["dependencies"])
     extensions = {e for e in config["extensions"] if not e.startswith("sphinx.ext.")}
     used = {re.sub("[._]", "-", name) for name in extensions | {config["html_theme"]}}

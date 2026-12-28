@@ -3,7 +3,7 @@
 from importlib.metadata import version as get_version
 
 project = "{{ project_name }}"
-author = "{{ author_name }}"
+author = copyright = "{{ author_name }}"
 release = version = get_version("{{ project_name }}")
 
 extensions = [
@@ -23,6 +23,10 @@ copybutton_exclude = ".linenos, .gp, .go"
 html_theme = "furo"
 # Shown on every page
 html_title = f"{project} {release}"
+{%- if notebooks %}
+html_static_path = ["_static"]
+html_css_files = ["notebooks.css"]
+{%- endif %}
 {%- if notebooks %}
 
 nb_execution_mode = "auto"

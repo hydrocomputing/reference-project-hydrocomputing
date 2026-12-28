@@ -73,7 +73,7 @@ is usable on its own:
 | Ruff in a pre-commit hook | Finds problems before CI does |
 | Pylint by hand | Finds what Ruff cannot, such as duplicate code |
 | Sphinx with MyST-NB on Read the Docs | Markdown and notebooks with one parser |
-| Furo theme with extensions for type hints, copy buttons, cards and tabs, and citations | Readable docs without custom CSS |
+| Furo theme with extensions for type hints, copy buttons, cards and tabs, and citations | Readable docs with little custom CSS |
 | Docs show their version and stay online for each release at `/en/v<version>/` | Users of an older version need its docs |
 | Releases run locally | CI needs no tokens and cannot publish anything |
 | Releases start only after all checks pass | Uploads cannot be undone, so docs, wheel, and conda package are tested too |
