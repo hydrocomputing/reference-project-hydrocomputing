@@ -74,7 +74,9 @@ def test_contributing_names_only_existing_tasks(tmp_path: Path):
         tasks = {name for feature in features for name in feature.get("tasks", {})}
         text = (target / "CONTRIBUTING.md").read_text(encoding="utf-8")
         named = set(re.findall(r"pixi run (?:-e \S+ )?([a-z][a-z-]+)", text))
-        assert {"test", "release", "upload-pypi"} <= named <= tasks | {"setup"}
+        assert {"test", "release", "upload-pypi", "github-release"} <= named
+        # `gh` is a command
+        assert named <= tasks | {"setup", "gh"}
         assert ("upload-conda" in named) == conda
         assert ("docs-build" in named) == docs
         assert "\n\n\n" not in text

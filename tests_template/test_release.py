@@ -127,7 +127,157 @@ def test_failed_upload_tells_how_to_continue(
     assert "Do not start `release` again" in message
     assert "pixi run upload-pypi\n" in message
     assert ("pixi run upload-conda\n" in message) == conda
-    assert message.endswith("git push origin v1.0.0")
+    assert message.endswith("git push origin v1.0.0\n    pixi run github-release")
+
+
+CHANGES = """\
+# Changelog
+
+## 1.0.0
+
+A paragraph with a long text that
+continues `here`
+
+### Added
+* First change with a long text that
+  continues
+* Second change
+  1. Detail that also
+     continues
+  2. Another detail
+
+  ```shell
+  first command
+  second command
+  ```
+  Text after the code
+
+| a | b |
+| --- | --- |
+| 1 | 2 |
+
+## 0.9.0
+
+* Old
+"""
+
+NOTES = """\
+A paragraph with a long text that continues `here`
+
+### Added
+* First change with a long text that continues
+* Second change
+  1. Detail that also continues
+  2. Another detail
+
+  ```shell
+  first command
+  second command
+  ```
+  Text after the code
+
+| a | b |
+| --- | --- |
+| 1 | 2 |"""
+
+
+def test_release_notes_have_no_wrapped_lines(release: ModuleType, tmp_path: Path):
+    # GitHub shows each line break in release notes.
+    write_changelog(tmp_path, CHANGES)
+    assert release.release_notes("1.0.0") == NOTES
+    assert release.release_notes("0.9.0") == "* Old"
+
+
+@pytest.mark.parametrize("version", ["1.0", "2.0.0"])
+def test_missing_release_notes(release: ModuleType, version: str):
+    with pytest.raises(release.ReleaseError, match=r"CHANGELOG\.md"):
+        release.release_notes(version)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://github.com/owner/my.project.git",
+        "https://github.com/owner/my.project",
+        "https://secret@github.com/owner/my.project.git",
+        "git@github.com:owner/my.project.git",
+        "ssh://git@ssh.github.com:443/owner/my.project.git",
+    ],
+)
+def test_github_repository(release: ModuleType, tmp_path: Path, url: str):
+    git(tmp_path, "remote", "add", "origin", url)
+    assert release.github_repository() == "owner/my.project"
+
+
+def test_repository_must_be_on_github(release: ModuleType, tmp_path: Path):
+    git(tmp_path, "remote", "add", "origin", "https://secret@gitlab.com/owner/project")
+    with pytest.raises(release.ReleaseError, match="GitHub") as error:
+        release.github_repository()
+    assert "secret" not in str(error.value)
+
+
+@pytest.fixture
+def publish(
+    release: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Callable:
+    """Publish a version on GitHub and return the commands for it."""
+    git(tmp_path, "remote", "add", "origin", "https://github.com/owner/my-project.git")
+
+    def publish(version: str, existing: list[str]) -> list[tuple[str, ...]]:
+        commands = []
+        output = release.output
+
+        def fake_output(*args: str) -> str:
+            return "\n".join(existing) if args[0] == "gh" else output(*args)
+
+        monkeypatch.setattr(release, "output", fake_output)
+        monkeypatch.setattr(release, "run", lambda *args: commands.append(args))
+        write_changelog(tmp_path, f"# Changelog\n\n## {version}\n\n* New\n")
+        release.github_release({"project": {"name": "my-project", "version": version}})
+        return commands
+
+    return publish
+
+
+def test_github_release(publish: Callable):
+    [command] = publish("1.0.0", ["v0.9.0", "v1.0.0rc1"])
+    assert command[:4] == ("gh", "release", "create", "v1.0.0")
+    # Without it, `gh` creates a missing tag.
+    assert "--verify-tag" in command
+    options = dict(itertools.pairwise(command))
+    assert options["--repo"] == "owner/my-project"
+    assert options["--title"] == "my-project 1.0.0"
+    assert options["--notes"] == "* New"
+
+
+@pytest.mark.parametrize(
+    ("version", "expected"),
+    [
+        ("1.0.0", False),
+        ("1.0.0.post1", False),
+        ("1.0.0a1", True),
+        ("1.0.0b2", True),
+        ("1.0.0rc1", True),
+        ("1.0.0.dev3", True),
+    ],
+)
+def test_github_prerelease(publish: Callable, version: str, expected: bool):
+    # Otherwise, GitHub shows it as the latest release.
+    [command] = publish(version, [])
+    assert ("--prerelease" in command) == expected
+
+
+def test_github_release_can_be_repeated(
+    publish: Callable, capsys: pytest.CaptureFixture
+):
+    assert publish("1.0.0", ["v1.0.0", "v0.9.0"]) == []
+    assert "v1.0.0 is already on GitHub" in capsys.readouterr().out
+
+
+def test_output_of_a_failing_command(release: ModuleType):
+    code = "import sys; sys.exit('not logged in')"
+    with pytest.raises(release.ReleaseError, match="not logged in"):
+        release.output(sys.executable, "-c", code)
 
 
 def add_file(path: Path, name: str) -> Path:

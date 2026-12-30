@@ -2,6 +2,16 @@
 
 The versions of the conventions. Projects get them with `copier update`.
 
+## 0.6.0
+
+* New task `github-release`: after the tag is pushed, it publishes the release on GitHub
+  with the changes from `CHANGELOG.md`
+
+After `copier update`:
+
+* Run `pixi lock`
+* Log in to GitHub once with `pixi run -e build gh auth login`
+
 ## 0.5.0
 
 * Packages contain only files that are in Git. Before, ignored files in `src` got into
