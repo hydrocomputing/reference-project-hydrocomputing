@@ -53,6 +53,14 @@ def git_files(*paths: str) -> list[str]:
     """Return the names of the existing files in Git."""
     # Without `-z`, Git quotes names with special characters.
     names = git("ls-files", "-z", "--", *paths).split("\0")
+    for name in names:
+        path = ROOT / name
+        is_other = path.is_dir() or (path.is_symlink() and not path.exists())
+        if name.startswith("src/") and is_other:
+            raise ReleaseError(
+                f"{name} is a submodule or a link that cannot be packaged. "
+                "Replace it with files."
+            )
     return [name for name in names if (ROOT / name).is_file()]
 
 

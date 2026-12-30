@@ -87,6 +87,10 @@ conda_channel:
   type: str
   help: Channel URL for conda uploads, or conda-dist to only build locally
   default: https://anaconda.org/hydrocomputing
+  validator: >-
+    {% if conda_channel != 'conda-dist' and '://' not in conda_channel %}
+    Enter a URL such as https://anaconda.org/my-channel, or conda-dist.
+    {% endif %}
   when: "{{ conda }}"
 
 # The reference project gets extra tasks for maintaining the template.

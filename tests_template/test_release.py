@@ -161,6 +161,23 @@ def test_copy_contains_only_files_in_git(release: ModuleType, tmp_path: Path):
     assert not source.exists()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="links need special rights")
+@pytest.mark.parametrize("target", ["../../shared", "missing"])
+def test_link_that_cannot_be_packaged_stops_build(
+    release: ModuleType, tmp_path: Path, target: str
+):
+    add_file(tmp_path, "shared/data.txt")
+    add_file(tmp_path, "src/my_project/__init__.py")
+    (tmp_path / "src/my_project/linked").symlink_to(target)
+    # Not part of a package
+    (tmp_path / "examples").symlink_to("shared")
+    commit(tmp_path, "second")
+    with pytest.raises(release.ReleaseError, match="src/my_project/linked"):
+        release.git_files()
+    (tmp_path / "src/my_project/linked").unlink()
+    assert "examples" not in release.git_files()
+
+
 def make_wheel(path: Path, *names: str) -> Path:
     wheel = path / "my_project-1.0.0-py3-none-any.whl"
     with zipfile.ZipFile(wheel, "w") as archive:

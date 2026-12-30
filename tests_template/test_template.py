@@ -230,6 +230,12 @@ def test_reference_project_never_uploads_to_public_targets():
             assert "--publish-url https://test.pypi.org/legacy/" in task["cmd"]
 
 
+def test_conda_channel_must_be_a_url(tmp_path: Path):
+    # Otherwise, the package would only be built into a directory of this name.
+    with pytest.raises(ValueError, match="conda-dist"):
+        generate(tmp_path, conda_channel="hydrocomputing")
+
+
 @pytest.mark.parametrize("name", ["My-Project", "1project", "my_project", "a--b"])
 def test_invalid_project_names_are_rejected(tmp_path: Path, name: str):
     with pytest.raises(ValueError):
