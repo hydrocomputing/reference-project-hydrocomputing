@@ -45,11 +45,18 @@ def test_options(tmp_path: Path, values: tuple[bool, ...]):
     assert {"test", "lint", "pylint", "build"} <= set(pixi["environments"])
     assert "template" not in pixi["environments"]
 
+    assert (tmp_path / "CONTRIBUTING.md").exists()
+    assert (tmp_path / "docs/source/changelog.md").exists() == options["docs"]
+    release = runpy.run_path(str(tmp_path / "scripts/release.py"))
+    release["check_changelog"](config["project"]["version"])
+
     workflow = read_workflow(tmp_path)
-    assert set(workflow["jobs"]) == {"lint", "test", "package"}
-    commands = [s.get("run", "") for s in workflow["jobs"]["package"]["steps"]]
-    assert any("package-test" in c for c in commands)
-    assert any("docs-build" in c for c in commands) == options["docs"]
+    jobs = {"lint": "lint", "test": "test", "package": "package-test"}
+    if options["docs"]:
+        jobs["docs"] = "docs-build"
+    assert set(workflow["jobs"]) == set(jobs)
+    for name, task in jobs.items():
+        assert workflow["jobs"][name]["steps"][-1]["run"].endswith(f" {task}")
     check_pixi_commands(workflow, pixi)
     check_macos(tmp_path, pixi)
 
@@ -57,6 +64,38 @@ def test_options(tmp_path: Path, values: tuple[bool, ...]):
     assert not [n for n in names if "{" in n or n.endswith(".jinja") or not n]
     for python_file in tmp_path.rglob("*.py"):
         compile(python_file.read_text(encoding="utf-8"), python_file, "exec")
+
+
+def test_contributing_names_only_existing_tasks(tmp_path: Path):
+    for conda, docs in itertools.product([True, False], repeat=2):
+        target = tmp_path / f"{conda}-{docs}"
+        config = generate(target, conda=conda, docs=docs)
+        features = config["tool"]["pixi"]["feature"].values()
+        tasks = {name for feature in features for name in feature.get("tasks", {})}
+        text = (target / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        named = set(re.findall(r"pixi run (?:-e \S+ )?([a-z][a-z-]+)", text))
+        assert {"test", "release", "upload-pypi"} <= named <= tasks | {"setup"}
+        assert ("upload-conda" in named) == conda
+        assert ("docs-build" in named) == docs
+        assert "\n\n\n" not in text
+
+
+def test_update_keeps_the_changelog(tmp_path: Path):
+    generate(tmp_path)
+    (tmp_path / "CHANGELOG.md").write_text("My own changes", encoding="utf-8")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DirtyLocalWarning)
+        copier.run_copy(
+            str(ROOT),
+            tmp_path,
+            data={"project_name": "my-project", "description": "A trial"},
+            defaults=True,
+            overwrite=True,
+            quiet=True,
+            vcs_ref="HEAD",
+        )
+    text = (tmp_path / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert text == "My own changes"
 
 
 def read_workflow(project: Path, name: str = "ci") -> dict:
@@ -95,6 +134,7 @@ def check_macos(project: Path, pixi: dict) -> None:
             expected |= {s["run"] for s in job["steps"] if "run" in s}
     (job,) = macos["jobs"].values()
     assert job["runs-on"] == "macos-latest"
+    assert job["timeout-minutes"] == 30
     assert {s["run"] for s in job["steps"] if "run" in s} == expected
     assert macos["permissions"] == ci["permissions"] == {"contents": "read"}
 
@@ -102,7 +142,7 @@ def check_macos(project: Path, pixi: dict) -> None:
 def test_workflow_of_reference_project():
     workflow = read_workflow(ROOT)
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert set(workflow["jobs"]) == {"lint", "test", "package", "template"}
+    assert set(workflow["jobs"]) == {"lint", "test", "docs", "package", "template"}
     check_pixi_commands(workflow, config["tool"]["pixi"])
     check_macos(ROOT, config["tool"]["pixi"])
     for path in (ROOT / ".github/workflows").iterdir():
@@ -121,8 +161,8 @@ def test_all_supported_pythons_are_tested(tmp_path: Path):
         if "test" in environment.get("features", [])
         for feature in environment["features"][1:] or ["default"]
     ]
-    assert sorted(pythons) == ["3.13.*", "3.14.*", "3.15.*"]
-    assert config["project"]["requires-python"] == ">=3.13"
+    assert sorted(pythons) == ["3.11.*", "3.14.*", "3.15.*"]
+    assert config["project"]["requires-python"] == ">=3.11"
     # Without this, `pixi run test` would not know which environment to use.
     assert pixi["feature"]["test"]["tasks"]["test"]["default-environment"] == "test"
 
@@ -135,6 +175,9 @@ def test_docs_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, notebooks:
     config = runpy.run_path(str(source / "conf.py"))
     assert config["html_title"] == "my-project 1.2.3"
     assert all((source / name).exists() for name in config["bibtex_bibfiles"])
+
+    # On a new machine, Matplotlib first searches for fonts, which can take a while.
+    assert config.get("nb_execution_timeout") == (300 if notebooks else None)
 
     css_files = [source / "_static" / name for name in config.get("html_css_files", [])]
     assert [path.exists() for path in css_files] == [True] * notebooks
@@ -165,6 +208,19 @@ def test_real_projects_upload_to_public_targets_by_default(tmp_path: Path):
     assert "https://anaconda.org/hydrocomputing" in tasks["upload-conda"]["cmd"]
 
 
+def test_packages_are_only_built_from_files_in_git(tmp_path: Path):
+    config = generate(tmp_path, conda_channel="https://prefix.dev/my-channel")
+    tasks = config["tool"]["pixi"]["feature"]["build"]["tasks"]
+    script = "python scripts/release.py"
+    assert tasks["build-dist"]["cmd"] == f"{script} build"
+    assert tasks["build-conda"]["cmd"] == f"{script} build-conda conda-dist"
+    upload = f"{script} build-conda https://prefix.dev/my-channel"
+    assert tasks["upload-conda"]["cmd"] == upload
+    assert tasks["upload-pypi"]["depends-on"] == ["tag-check", "build-dist"]
+    assert not [t for t in tasks.values() if "uv build" in t["cmd"]]
+    assert not [t for t in tasks.values() if "pixi publish" in t["cmd"]]
+
+
 def test_reference_project_never_uploads_to_public_targets():
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     for task in config["tool"]["pixi"]["feature"]["build"]["tasks"].values():
@@ -172,6 +228,12 @@ def test_reference_project_never_uploads_to_public_targets():
         assert "anaconda.org" not in task["cmd"]
         if "uv publish" in task["cmd"]:
             assert "--publish-url https://test.pypi.org/legacy/" in task["cmd"]
+
+
+def test_conda_channel_must_be_a_url(tmp_path: Path):
+    # Otherwise, the package would only be built into a directory of this name.
+    with pytest.raises(ValueError, match="conda-dist"):
+        generate(tmp_path, conda_channel="hydrocomputing")
 
 
 @pytest.mark.parametrize("name", ["My-Project", "1project", "my_project", "a--b"])

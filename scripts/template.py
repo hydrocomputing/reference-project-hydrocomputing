@@ -28,10 +28,11 @@ ANSWERS = {
 }
 
 # Generated, but the root project has none or its own.
-NOT_COMPARED = {".copier-answers.yml", "README.md"}
+NOT_COMPARED = {".copier-answers.yml", "CHANGELOG.md", "README.md"}
 
 # Files and directories that exist only in this repository.
 REPOSITORY_ONLY = (
+    "CHANGELOG.md",
     "GLOSSARY.md",
     "README.md",
     "copier.yml",

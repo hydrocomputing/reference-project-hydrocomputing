@@ -10,7 +10,7 @@ authors = [
 license = "MIT"
 license-files = ["LICENSE"]
 {%- endif %}
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 dependencies = []
 {%- if cli %}
 
@@ -60,11 +60,11 @@ cmd = "pytest --cov --cov-report=term-missing"
 description = "Run the tests with branch coverage"
 default-environment = "test"
 
-# Other supported Python versions, keep in line with `requires-python`
-[tool.pixi.feature.py313.dependencies]
-python = "3.13.*"
+# Oldest and newest supported Python version, keep in line with `requires-python`
+[tool.pixi.feature.py311.dependencies]
+python = "3.11.*"
 
-[tool.pixi.feature.py313.pypi-dependencies]
+[tool.pixi.feature.py311.pypi-dependencies]
 {{ project_name }} = { path = ".", editable = true }
 
 [tool.pixi.feature.py315.dependencies]
@@ -126,19 +126,19 @@ description = "Edit the notebooks of the documentation"
 [tool.pixi.feature.build.dependencies]
 uv = ">=0.14.0,<0.15"
 
-[tool.pixi.feature.build.tasks.build-wheel]
-cmd = "uv build --wheel --clear"
-description = "Build a Python wheel"
+[tool.pixi.feature.build.tasks.build-dist]
+cmd = "python scripts/release.py build"
+description = "Build a source archive and a Python wheel"
 {%- if conda %}
 
 [tool.pixi.feature.build.tasks.build-conda]
-cmd = "pixi publish --target-dir conda-dist --force"
+cmd = "python scripts/release.py build-conda conda-dist"
 description = "Build a conda package"
 {%- endif %}
 
 [tool.pixi.feature.build.tasks.package-test]
 cmd = "python scripts/release.py package-test"
-description = "Build the packages, install them and import all modules"
+description = "Build the packages, install them and check them"
 
 [tool.pixi.feature.build.tasks.release-check]
 cmd = "python scripts/release.py check"
@@ -160,15 +160,14 @@ description = "Upload the tagged version to PyPI"
 cmd = "uv publish --publish-url https://test.pypi.org/legacy/ --check-url https://test.pypi.org/simple/"
 description = "Upload the tagged version to TestPyPI"
 {%- endif %}
-depends-on = ["tag-check", "build-wheel"]
+depends-on = ["tag-check", "build-dist"]
 {%- if conda %}
 
 [tool.pixi.feature.build.tasks.upload-conda]
+cmd = "python scripts/release.py build-conda {{ conda_channel }}"
 {%- if conda_channel == "conda-dist" %}
-cmd = "pixi publish --target-dir conda-dist --force"
 description = "Build the tagged version into conda-dist"
 {%- else %}
-cmd = "pixi publish --target-channel {{ conda_channel }}"
 description = "Upload the tagged version to the conda channel"
 {%- endif %}
 depends-on = ["tag-check"]
@@ -197,7 +196,7 @@ description = "Test the template and the release script"
 [tool.pixi.environments]
 default = { solve-group = "default" }
 test = { features = ["test"], solve-group = "default" }
-test-py313 = { features = ["test", "py313"], no-default-feature = true }
+test-py311 = { features = ["test", "py311"], no-default-feature = true }
 test-py315 = { features = ["test", "py315"], no-default-feature = true }
 lint = { features = ["lint"], no-default-feature = true }
 pylint = { features = ["pylint"], solve-group = "default" }

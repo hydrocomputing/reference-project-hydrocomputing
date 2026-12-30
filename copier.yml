@@ -1,5 +1,8 @@
 _min_copier_version: "9.0.0"
 _subdirectory: template
+# `copier update` must not touch the changes of a project.
+_skip_if_exists:
+  - CHANGELOG.md
 _message_after_copy: |
   Next steps in {{ _copier_conf.dst_path }}:
 
@@ -84,6 +87,10 @@ conda_channel:
   type: str
   help: Channel URL for conda uploads, or conda-dist to only build locally
   default: https://anaconda.org/hydrocomputing
+  validator: >-
+    {% if conda_channel != 'conda-dist' and '://' not in conda_channel %}
+    Enter a URL such as https://anaconda.org/my-channel, or conda-dist.
+    {% endif %}
   when: "{{ conda }}"
 
 # The reference project gets extra tasks for maintaining the template.
