@@ -22,9 +22,9 @@ to activate the pre-commit hook.
 | `pixi run release` | Check, build, tag and upload a release |
 
 GitHub Actions runs the tests for every pull request and every push to `main`, on
-all supported Python versions. Linux and Windows belong to the workflow `CI`. macOS
-has its own workflow, because GitHub does not always have a machine for it. Locally,
-`pixi run -e test-py315 test` runs the tests on Python 3.15.
+Python 3.11, 3.14, and 3.15. Linux and Windows belong to the workflow `CI`. macOS has
+its own workflow, because GitHub does not always have a machine for it. Locally,
+`pixi run -e test-py311 test` runs the tests on Python 3.11.
 
 Describe changes that users will notice at the top of `CHANGELOG.md`, below a heading
 with the next version, for example `## 1.2.0`.

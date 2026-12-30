@@ -8,7 +8,7 @@ authors = [
 ]
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 dependencies = []
 
 [project.scripts]
@@ -52,11 +52,11 @@ cmd = "pytest --cov --cov-report=term-missing"
 description = "Run the tests with branch coverage"
 default-environment = "test"
 
-# Other supported Python versions, keep in line with `requires-python`
-[tool.pixi.feature.py313.dependencies]
-python = "3.13.*"
+# Oldest and newest supported Python version, keep in line with `requires-python`
+[tool.pixi.feature.py311.dependencies]
+python = "3.11.*"
 
-[tool.pixi.feature.py313.pypi-dependencies]
+[tool.pixi.feature.py311.pypi-dependencies]
 reference-project-hydrocomputing = { path = ".", editable = true }
 
 [tool.pixi.feature.py315.dependencies]
@@ -165,7 +165,7 @@ description = "Test the template and the release script"
 [tool.pixi.environments]
 default = { solve-group = "default" }
 test = { features = ["test"], solve-group = "default" }
-test-py313 = { features = ["test", "py313"], no-default-feature = true }
+test-py311 = { features = ["test", "py311"], no-default-feature = true }
 test-py315 = { features = ["test", "py315"], no-default-feature = true }
 lint = { features = ["lint"], no-default-feature = true }
 pylint = { features = ["pylint"], solve-group = "default" }

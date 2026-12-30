@@ -51,10 +51,12 @@ def test_options(tmp_path: Path, values: tuple[bool, ...]):
     release["check_changelog"](config["project"]["version"])
 
     workflow = read_workflow(tmp_path)
-    assert set(workflow["jobs"]) == {"lint", "test", "package"}
-    commands = [s.get("run", "") for s in workflow["jobs"]["package"]["steps"]]
-    assert any("package-test" in c for c in commands)
-    assert any("docs-build" in c for c in commands) == options["docs"]
+    jobs = {"lint": "lint", "test": "test", "package": "package-test"}
+    if options["docs"]:
+        jobs["docs"] = "docs-build"
+    assert set(workflow["jobs"]) == set(jobs)
+    for name, task in jobs.items():
+        assert workflow["jobs"][name]["steps"][-1]["run"].endswith(f" {task}")
     check_pixi_commands(workflow, pixi)
     check_macos(tmp_path, pixi)
 
@@ -132,6 +134,7 @@ def check_macos(project: Path, pixi: dict) -> None:
             expected |= {s["run"] for s in job["steps"] if "run" in s}
     (job,) = macos["jobs"].values()
     assert job["runs-on"] == "macos-latest"
+    assert job["timeout-minutes"] == 30
     assert {s["run"] for s in job["steps"] if "run" in s} == expected
     assert macos["permissions"] == ci["permissions"] == {"contents": "read"}
 
@@ -139,7 +142,7 @@ def check_macos(project: Path, pixi: dict) -> None:
 def test_workflow_of_reference_project():
     workflow = read_workflow(ROOT)
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert set(workflow["jobs"]) == {"lint", "test", "package", "template"}
+    assert set(workflow["jobs"]) == {"lint", "test", "docs", "package", "template"}
     check_pixi_commands(workflow, config["tool"]["pixi"])
     check_macos(ROOT, config["tool"]["pixi"])
     for path in (ROOT / ".github/workflows").iterdir():
@@ -158,8 +161,8 @@ def test_all_supported_pythons_are_tested(tmp_path: Path):
         if "test" in environment.get("features", [])
         for feature in environment["features"][1:] or ["default"]
     ]
-    assert sorted(pythons) == ["3.13.*", "3.14.*", "3.15.*"]
-    assert config["project"]["requires-python"] == ">=3.13"
+    assert sorted(pythons) == ["3.11.*", "3.14.*", "3.15.*"]
+    assert config["project"]["requires-python"] == ">=3.11"
     # Without this, `pixi run test` would not know which environment to use.
     assert pixi["feature"]["test"]["tasks"]["test"]["default-environment"] == "test"
 
@@ -172,6 +175,9 @@ def test_docs_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, notebooks:
     config = runpy.run_path(str(source / "conf.py"))
     assert config["html_title"] == "my-project 1.2.3"
     assert all((source / name).exists() for name in config["bibtex_bibfiles"])
+
+    # On a new machine, Matplotlib first searches for fonts, which can take a while.
+    assert config.get("nb_execution_timeout") == (300 if notebooks else None)
 
     css_files = [source / "_static" / name for name in config.get("html_css_files", [])]
     assert [path.exists() for path in css_files] == [True] * notebooks
