@@ -1,5 +1,8 @@
 _min_copier_version: "9.0.0"
 _subdirectory: template
+# `copier update` must not touch the changes of a project.
+_skip_if_exists:
+  - CHANGELOG.md
 _message_after_copy: |
   Next steps in {{ _copier_conf.dst_path }}:
 

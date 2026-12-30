@@ -25,4 +25,5 @@ All public functions
 
 example
 api
+changelog
 ```

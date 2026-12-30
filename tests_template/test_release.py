@@ -34,8 +34,13 @@ def release(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     git(tmp_path, "init", "--quiet")
     git(tmp_path, "config", "user.name", "Test")
     git(tmp_path, "config", "user.email", "test@example.com")
+    write_changelog(tmp_path, "# Changelog\n\n## 1.0.0\n\n* First release\n")
     commit(tmp_path, "first")
     return module
+
+
+def write_changelog(path: Path, text: str) -> None:
+    (path / "CHANGELOG.md").write_text(text, encoding="utf-8")
 
 
 def git(path: Path, *args: str) -> None:
@@ -75,6 +80,56 @@ def test_upload_retry_needs_unchanged_source(release: ModuleType, tmp_path: Path
         release.check_tagged("v1.0.0")
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "# Changelog\n\n## 0.9.0\n\n* Old\n",
+        "# Changelog\n\n## 1.0.0rc1\n\n* Almost\n",
+        "# Changelog\n\n## 0.9.0\n\n* Old\n\n## 1.0.0\n\n* Wrong order\n",
+        "# Changelog\n\n## 1.0.0\n\n## 0.9.0\n\n* Old\n",
+        "# Changelog\n",
+        None,
+    ],
+)
+def test_changelog_must_start_with_version(
+    release: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str
+):
+    monkeypatch.setattr(release, "run", lambda *args: None)
+    release.check_release("v1.0.0", docs=False)
+    if text is None:
+        (tmp_path / "CHANGELOG.md").unlink()
+    else:
+        write_changelog(tmp_path, text)
+    commit(tmp_path, "second")
+    with pytest.raises(release.ReleaseError, match=r"CHANGELOG\.md"):
+        release.check_release("v1.0.0", docs=False)
+
+
+@pytest.mark.parametrize("conda", [True, False])
+@pytest.mark.parametrize("failing", ["upload-pypi", "upload-conda"])
+def test_failed_upload_tells_how_to_continue(
+    release: ModuleType, monkeypatch: pytest.MonkeyPatch, conda: bool, failing: str
+):
+    if failing == "upload-conda" and not conda:
+        pytest.skip("there is no such task")
+
+    def run(*args: str) -> None:
+        if args[-1] == failing:
+            raise release.ReleaseError("the server is down")
+
+    pixi = {"environments": {}} | ({"package": {}} if conda else {})
+    monkeypatch.setattr(release, "run", run)
+    monkeypatch.setattr(release, "test_packages", lambda config: None)
+    with pytest.raises(release.ReleaseError) as error:
+        release.release(CONFIG | {"tool": {"pixi": pixi}})
+    message = str(error.value)
+    assert "the server is down" in message
+    assert "Do not start `release` again" in message
+    assert "pixi run upload-pypi\n" in message
+    assert ("pixi run upload-conda\n" in message) == conda
+    assert message.endswith("git push origin v1.0.0")
+
+
 def add_file(path: Path, name: str) -> Path:
     file = path / name
     file.parent.mkdir(parents=True, exist_ok=True)
@@ -83,9 +138,14 @@ def add_file(path: Path, name: str) -> Path:
 
 
 def test_copy_contains_only_files_in_git(release: ModuleType, tmp_path: Path):
-    names = ["file.txt", "src/my_project/größe 1.txt", "src/my_project/run.sh"]
-    add_file(tmp_path, names[1])
-    add_file(tmp_path, names[2]).chmod(0o755)
+    names = [
+        "CHANGELOG.md",
+        "file.txt",
+        "src/my_project/größe 1.txt",
+        "src/my_project/run.sh",
+    ]
+    add_file(tmp_path, names[2])
+    add_file(tmp_path, names[3]).chmod(0o755)
     add_file(tmp_path, "deleted.txt")
     commit(tmp_path, "second")
     (tmp_path / "deleted.txt").unlink()
@@ -96,8 +156,8 @@ def test_copy_contains_only_files_in_git(release: ModuleType, tmp_path: Path):
         files = [p for p in source.rglob("*") if p.is_file()]
         assert sorted(p.relative_to(source).as_posix() for p in files) == names
         if sys.platform != "win32":
-            assert (source / names[2]).stat().st_mode & 0o111
-            assert not (source / names[0]).stat().st_mode & 0o111
+            assert (source / names[3]).stat().st_mode & 0o111
+            assert not (source / names[1]).stat().st_mode & 0o111
     assert not source.exists()
 
 
@@ -244,7 +304,9 @@ def test_conda_package_is_installed_from_its_own_channel(
 ):
     commands = []
     monkeypatch.setattr(release, "run", lambda *args: commands.append(args))
-    release.test_conda("my-project", "1.0.0", ["conda-forge", {"channel": "other"}])
+    release.test_conda(
+        "my-project", "1.0.0", ["conda-forge", {"channel": "other"}], "pass"
+    )
     publish, install = commands
     assert publish[:3] == ("pixi", "publish", "--path")
     assert publish[4] == "--target-channel"
@@ -252,6 +314,7 @@ def test_conda_package_is_installed_from_its_own_channel(
     channels = [b for a, b in itertools.pairwise(install) if a == "--channel"]
     assert channels == [publish[5], "conda-forge", "other"]
     assert "my-project==1.0.0" in install
+    assert install[-1] == "pass"
 
 
 @pytest.mark.parametrize(
@@ -263,16 +326,60 @@ def test_conda_package_is_installed_from_its_own_channel(
         ("__main__.py", "raise SystemExit(1)", True),
     ],
 )
-def test_import_code_imports_all_modules(
+def test_check_code_imports_all_modules(
     release: ModuleType, tmp_path: Path, module: str, content: str, works: bool
 ):
     package = tmp_path / "my_project"
     (package / module).parent.mkdir(parents=True)
     (package / "__init__.py").write_text("__version__ = '1.0.0'", encoding="utf-8")
     (package / module).write_text(content, encoding="utf-8")
-    command = [sys.executable, "-c", release.import_code("my-project", "1.0.0")]
+    command = [sys.executable, "-c", release.check_code("my-project", "1.0.0", [])]
     result = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True)
     assert (result.returncode == 0) == works, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("commands", "works"),
+    [
+        ([], True),
+        (["good"], True),
+        (["good", "bad"], False),
+        (["missing"], False),
+        # Installed on this computer, but not by the package
+        (["git"], False),
+    ],
+)
+def test_check_code_runs_commands(
+    release: ModuleType, tmp_path: Path, commands: list[str], works: bool
+):
+    add_file(tmp_path, "my_project/__init__.py").write_text("__version__ = '1.0.0'")
+    for name, code in {"good": 0, "bad": 1}.items():
+        if sys.platform == "win32":
+            text = f'@if not "%1"=="--help" exit /b 2\n@exit /b {code}\n'
+            add_file(tmp_path, f"scripts/{name}.bat").write_text(text)
+        else:
+            script = add_file(tmp_path, f"scripts/{name}")
+            script.write_text(f'#!/bin/sh\n[ "$1" = --help ] && exit {code}\nexit 2\n')
+            script.chmod(0o755)
+    scripts = str(tmp_path / "scripts")
+    code = f"import sysconfig\nsysconfig.get_path = lambda name: {scripts!r}\n"
+    code += release.check_code("my-project", "1.0.0", commands)
+    result = subprocess.run(
+        [sys.executable, "-c", code], cwd=tmp_path, capture_output=True, text=True
+    )
+    assert (result.returncode == 0) == works, result.stderr
+
+
+def test_package_test_checks_the_commands(
+    release: ModuleType, monkeypatch: pytest.MonkeyPatch
+):
+    codes = []
+    config = CONFIG | {"project": CONFIG["project"] | {"scripts": {"my-command": ""}}}
+    monkeypatch.setattr(release, "build", lambda: None)
+    monkeypatch.setattr(release, "test_wheel", lambda *args: codes.append(args[-1]))
+    monkeypatch.setattr(release, "test_conda", lambda *args: codes.append(args[-1]))
+    release.test_packages(config)
+    assert codes == [release.check_code("my-project", "1.0.0", ["my-command"])] * 2
 
 
 def test_failed_check_prevents_tag_and_upload(

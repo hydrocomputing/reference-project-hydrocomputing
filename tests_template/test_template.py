@@ -45,6 +45,11 @@ def test_options(tmp_path: Path, values: tuple[bool, ...]):
     assert {"test", "lint", "pylint", "build"} <= set(pixi["environments"])
     assert "template" not in pixi["environments"]
 
+    assert (tmp_path / "CONTRIBUTING.md").exists()
+    assert (tmp_path / "docs/source/changelog.md").exists() == options["docs"]
+    release = runpy.run_path(str(tmp_path / "scripts/release.py"))
+    release["check_changelog"](config["project"]["version"])
+
     workflow = read_workflow(tmp_path)
     assert set(workflow["jobs"]) == {"lint", "test", "package"}
     commands = [s.get("run", "") for s in workflow["jobs"]["package"]["steps"]]
@@ -57,6 +62,38 @@ def test_options(tmp_path: Path, values: tuple[bool, ...]):
     assert not [n for n in names if "{" in n or n.endswith(".jinja") or not n]
     for python_file in tmp_path.rglob("*.py"):
         compile(python_file.read_text(encoding="utf-8"), python_file, "exec")
+
+
+def test_contributing_names_only_existing_tasks(tmp_path: Path):
+    for conda, docs in itertools.product([True, False], repeat=2):
+        target = tmp_path / f"{conda}-{docs}"
+        config = generate(target, conda=conda, docs=docs)
+        features = config["tool"]["pixi"]["feature"].values()
+        tasks = {name for feature in features for name in feature.get("tasks", {})}
+        text = (target / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        named = set(re.findall(r"pixi run (?:-e \S+ )?([a-z][a-z-]+)", text))
+        assert {"test", "release", "upload-pypi"} <= named <= tasks | {"setup"}
+        assert ("upload-conda" in named) == conda
+        assert ("docs-build" in named) == docs
+        assert "\n\n\n" not in text
+
+
+def test_update_keeps_the_changelog(tmp_path: Path):
+    generate(tmp_path)
+    (tmp_path / "CHANGELOG.md").write_text("My own changes", encoding="utf-8")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DirtyLocalWarning)
+        copier.run_copy(
+            str(ROOT),
+            tmp_path,
+            data={"project_name": "my-project", "description": "A trial"},
+            defaults=True,
+            overwrite=True,
+            quiet=True,
+            vcs_ref="HEAD",
+        )
+    text = (tmp_path / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert text == "My own changes"
 
 
 def read_workflow(project: Path, name: str = "ci") -> dict:
