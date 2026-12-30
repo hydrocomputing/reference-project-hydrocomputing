@@ -165,6 +165,19 @@ def test_real_projects_upload_to_public_targets_by_default(tmp_path: Path):
     assert "https://anaconda.org/hydrocomputing" in tasks["upload-conda"]["cmd"]
 
 
+def test_packages_are_only_built_from_files_in_git(tmp_path: Path):
+    config = generate(tmp_path, conda_channel="https://prefix.dev/my-channel")
+    tasks = config["tool"]["pixi"]["feature"]["build"]["tasks"]
+    script = "python scripts/release.py"
+    assert tasks["build-dist"]["cmd"] == f"{script} build"
+    assert tasks["build-conda"]["cmd"] == f"{script} build-conda conda-dist"
+    upload = f"{script} build-conda https://prefix.dev/my-channel"
+    assert tasks["upload-conda"]["cmd"] == upload
+    assert tasks["upload-pypi"]["depends-on"] == ["tag-check", "build-dist"]
+    assert not [t for t in tasks.values() if "uv build" in t["cmd"]]
+    assert not [t for t in tasks.values() if "pixi publish" in t["cmd"]]
+
+
 def test_reference_project_never_uploads_to_public_targets():
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     for task in config["tool"]["pixi"]["feature"]["build"]["tasks"].values():

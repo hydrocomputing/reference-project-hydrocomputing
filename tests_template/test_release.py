@@ -1,7 +1,9 @@
 import importlib.util
 import itertools
+import os
 import subprocess
 import sys
+import zipfile
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
@@ -73,6 +75,112 @@ def test_upload_retry_needs_unchanged_source(release: ModuleType, tmp_path: Path
         release.check_tagged("v1.0.0")
 
 
+def add_file(path: Path, name: str) -> Path:
+    file = path / name
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.touch()
+    return file
+
+
+def test_copy_contains_only_files_in_git(release: ModuleType, tmp_path: Path):
+    names = ["file.txt", "src/my_project/größe 1.txt", "src/my_project/run.sh"]
+    add_file(tmp_path, names[1])
+    add_file(tmp_path, names[2]).chmod(0o755)
+    add_file(tmp_path, "deleted.txt")
+    commit(tmp_path, "second")
+    (tmp_path / "deleted.txt").unlink()
+    (tmp_path / ".git/info/exclude").write_text("ignored.py", encoding="utf-8")
+    add_file(tmp_path, "src/my_project/ignored.py")
+
+    with release.source_copy() as source:
+        files = [p for p in source.rglob("*") if p.is_file()]
+        assert sorted(p.relative_to(source).as_posix() for p in files) == names
+        if sys.platform != "win32":
+            assert (source / names[2]).stat().st_mode & 0o111
+            assert not (source / names[0]).stat().st_mode & 0o111
+    assert not source.exists()
+
+
+def make_wheel(path: Path, *names: str) -> Path:
+    wheel = path / "my_project-1.0.0-py3-none-any.whl"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        for name in [*names, "my_project-1.0.0.dist-info/METADATA"]:
+            archive.writestr(name, "")
+    return wheel
+
+
+def test_wheel_must_match_git(release: ModuleType, tmp_path: Path):
+    names = ["my_project/__init__.py", "my_project/größe 1.txt"]
+    for name in names:
+        add_file(tmp_path, f"src/{name}")
+    commit(tmp_path, "second")
+
+    release.check_wheel(make_wheel(tmp_path, *names))
+    with pytest.raises(release.ReleaseError, match=r"additional.*my_project/new\.py"):
+        release.check_wheel(make_wheel(tmp_path, *names, "my_project/new.py"))
+    with pytest.raises(release.ReleaseError, match=r"lacks.*größe 1\.txt"):
+        release.check_wheel(make_wheel(tmp_path, names[0]))
+
+
+@pytest.mark.parametrize("arguments", [("build",), ("build_conda", "conda-dist")])
+def test_new_file_stops_build(
+    release: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    arguments: tuple[str, ...],
+):
+    commands = []
+    monkeypatch.setattr(release, "run", lambda *args: commands.append(args))
+    add_file(tmp_path, "src/my_project/new.py")
+    name, *options = arguments
+    with pytest.raises(release.ReleaseError, match=r"src/my_project/new\.py"):
+        getattr(release, name)(*options)
+    assert commands == []
+
+
+def test_build_uses_the_copy(
+    release: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    sources = []
+
+    def run(*args: str) -> None:
+        assert (Path(args[-1]) / "file.txt").exists()
+        sources.append(Path(args[-1]))
+        (tmp_path / "dist").mkdir()
+        make_wheel(tmp_path / "dist", "my_project/ignored.py")
+
+    monkeypatch.setattr(release, "run", run)
+    with pytest.raises(release.ReleaseError, match=r"ignored\.py"):
+        release.build()
+    assert sources != [tmp_path]
+
+
+@pytest.mark.parametrize(
+    ("target", "options"),
+    [
+        ("https://anaconda.org/x", ["--target-channel", "https://anaconda.org/x"]),
+        ("conda-dist", ["--target-dir", "{root}/conda-dist", "--force"]),
+    ],
+)
+def test_build_conda_target(
+    release: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    target: str,
+    options: list[str],
+):
+    commands = []
+    monkeypatch.setattr(release, "run", lambda *args: commands.append(args))
+    monkeypatch.setattr(release, "read_config", lambda: CONFIG)
+    monkeypatch.setattr(sys, "argv", ["release.py", "build-conda", target])
+    release.main()
+    ((*start, source), found) = commands[0][:4], commands[0][4:]
+    assert start == ["pixi", "publish", "--path"]
+    assert Path(source) != tmp_path
+    expected = [o.replace("{root}/", f"{tmp_path}{os.sep}") for o in options]
+    assert list(found) == expected
+
+
 def test_release_tags_after_testing_and_before_uploading(
     release: ModuleType, monkeypatch: pytest.MonkeyPatch
 ):
@@ -87,6 +195,7 @@ def test_release_tags_after_testing_and_before_uploading(
         return lambda *args: steps.append((name, release.git("tag")))
 
     monkeypatch.setattr(release, "run", run)
+    monkeypatch.setattr(release, "build", record("build"))
     monkeypatch.setattr(release, "test_wheel", record("test_wheel"))
     monkeypatch.setattr(release, "test_conda", record("test_conda"))
     release.release(CONFIG)
@@ -95,7 +204,7 @@ def test_release_tags_after_testing_and_before_uploading(
         ("lint", ""),
         ("test", ""),
         ("docs-build", ""),
-        ("build-wheel", ""),
+        ("build", ""),
         ("test_wheel", ""),
         ("test_conda", ""),
         ("upload-pypi", "v1.0.0"),
@@ -110,10 +219,11 @@ def test_package_test_never_tags_or_uploads(
     monkeypatch.setattr(sys, "argv", ["release.py", "package-test"])
     monkeypatch.setattr(release, "read_config", lambda: CONFIG)
     monkeypatch.setattr(release, "run", lambda *args: steps.append(args[-1]))
+    monkeypatch.setattr(release, "build", lambda: steps.append("build"))
     monkeypatch.setattr(release, "test_wheel", lambda *args: steps.append("wheel"))
     monkeypatch.setattr(release, "test_conda", lambda *args: steps.append("conda"))
     release.main()
-    assert steps == ["build-wheel", "wheel", "conda"]
+    assert steps == ["build", "wheel", "conda"]
     assert release.git("tag") == ""
 
 
@@ -123,9 +233,10 @@ def test_optional_parts_are_skipped(
     steps = []
     config = CONFIG | {"tool": {"pixi": {"environments": {}}}}
     monkeypatch.setattr(release, "run", lambda *args: steps.append(args[-1]))
+    monkeypatch.setattr(release, "build", lambda: steps.append("build"))
     monkeypatch.setattr(release, "test_wheel", lambda *args: None)
     release.release(config)
-    assert steps == ["--check", "lint", "test", "build-wheel", "upload-pypi"]
+    assert steps == ["--check", "lint", "test", "build", "upload-pypi"]
 
 
 def test_conda_package_is_installed_from_its_own_channel(
@@ -135,10 +246,11 @@ def test_conda_package_is_installed_from_its_own_channel(
     monkeypatch.setattr(release, "run", lambda *args: commands.append(args))
     release.test_conda("my-project", "1.0.0", ["conda-forge", {"channel": "other"}])
     publish, install = commands
-    assert publish[:3] == ("pixi", "publish", "--target-channel")
-    assert publish[3].startswith("file://")
+    assert publish[:3] == ("pixi", "publish", "--path")
+    assert publish[4] == "--target-channel"
+    assert publish[5].startswith("file://")
     channels = [b for a, b in itertools.pairwise(install) if a == "--channel"]
-    assert channels == [publish[3], "conda-forge", "other"]
+    assert channels == [publish[5], "conda-forge", "other"]
     assert "my-project==1.0.0" in install
 
 

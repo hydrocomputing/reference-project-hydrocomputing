@@ -126,13 +126,13 @@ description = "Edit the notebooks of the documentation"
 [tool.pixi.feature.build.dependencies]
 uv = ">=0.14.0,<0.15"
 
-[tool.pixi.feature.build.tasks.build-wheel]
-cmd = "uv build --wheel --clear"
-description = "Build a Python wheel"
+[tool.pixi.feature.build.tasks.build-dist]
+cmd = "python scripts/release.py build"
+description = "Build a source archive and a Python wheel"
 {%- if conda %}
 
 [tool.pixi.feature.build.tasks.build-conda]
-cmd = "pixi publish --target-dir conda-dist --force"
+cmd = "python scripts/release.py build-conda conda-dist"
 description = "Build a conda package"
 {%- endif %}
 
@@ -160,15 +160,14 @@ description = "Upload the tagged version to PyPI"
 cmd = "uv publish --publish-url https://test.pypi.org/legacy/ --check-url https://test.pypi.org/simple/"
 description = "Upload the tagged version to TestPyPI"
 {%- endif %}
-depends-on = ["tag-check", "build-wheel"]
+depends-on = ["tag-check", "build-dist"]
 {%- if conda %}
 
 [tool.pixi.feature.build.tasks.upload-conda]
+cmd = "python scripts/release.py build-conda {{ conda_channel }}"
 {%- if conda_channel == "conda-dist" %}
-cmd = "pixi publish --target-dir conda-dist --force"
 description = "Build the tagged version into conda-dist"
 {%- else %}
-cmd = "pixi publish --target-channel {{ conda_channel }}"
 description = "Upload the tagged version to the conda channel"
 {%- endif %}
 depends-on = ["tag-check"]
