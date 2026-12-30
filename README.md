@@ -81,6 +81,7 @@ is usable on its own:
 | Releases run locally | CI needs no tokens and cannot publish anything |
 | Releases start only after all checks pass | Uploads cannot be undone, so docs, packages, and commands are tested too |
 | `CHANGELOG.md` starts with the version of the release | Users see what changed, and nobody forgets to write it |
+| `github-release` publishes the changes on GitHub | GitHub notifies users who watch the releases |
 | Development and release steps in `CONTRIBUTING.md` | PyPI shows the README to users |
 | Tags never move | A version always means the same source |
 
